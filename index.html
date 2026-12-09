@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0c170e">
+  <meta name="description" content="Explore procedural Hexile masks. Each seed opens a named mask you can turn and share.">
+  <title>Endless Devil Generator</title>
+  <link rel="stylesheet" href="gallery.css">
+  <script defer src="hexile-names.js"></script>
+  <script type="module" src="gallery.js"></script>
+</head>
+<body>
+  <main id="stage" aria-label="Interactive mask. Drag to rotate the camera. Tap left for the previous mask or right for the next. Double-tap to reset the view."></main>
+  <header id="intro" hidden>
+    <h1>Endless Devil Generator</h1>
+    <p>drag to rotate, tap to generate</p>
+  </header>
+  <button id="info" type="button" aria-label="Gallery instructions" aria-haspopup="dialog" aria-controls="help">i</button>
+  <dialog id="help" aria-labelledby="help-title">
+    <h2 id="help-title">How to explore</h2>
+    <p>Tap the left half for the previous devil. Tap the right half for the next.</p>
+    <p>Drag to rotate. Double-tap to reset the view.</p>
+    <p>Tap the devil’s name to copy a link to that exact devil.</p>
+    <p>On a keyboard, use the arrow keys to browse or Space for the next devil.</p>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </dialog>
+  <footer>
+    <div class="caption">
+      <h2 aria-live="polite" aria-atomic="true"><button id="name" type="button" title="Copy a link to this devil" disabled></button></h2>
+      <span id="copyStatus" role="status"></span>
+    </div>
+    <nav aria-label="Browse masks">
+      <button id="previous" type="button" aria-label="Previous mask" aria-keyshortcuts="ArrowLeft" disabled>Previous mask</button>
+      <button id="next" type="button" aria-label="Next mask" aria-keyshortcuts="ArrowRight Space" disabled>Next mask</button>
+    </nav>
+  </footer>
+  <p id="status" role="status">Loading mask…</p>
+  <noscript>Enable JavaScript to view the masks.</noscript>
+</body>
+</html>
