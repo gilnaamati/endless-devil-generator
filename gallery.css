@@ -1,6 +1,8 @@
 :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0c170e; color: #f7f3e7; }
 * { box-sizing: border-box; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+/* Allow ordinary taps and pinch gestures, but suppress browser double-tap zoom. */
+html, body, button { touch-action: manipulation; }
 #stage { position: fixed; inset: 0; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; image-rendering: pixelated; }
 canvas:active { cursor: grabbing; }
@@ -21,7 +23,7 @@ footer { position: fixed; inset: auto 0 0; display: flex; align-items: flex-end;
   background: linear-gradient(transparent, rgb(0 0 0 / 45%)); }
 .caption { position: relative; }
 .caption h2 { margin: 0; font-size: inherit; }
-#name { display: block; pointer-events: auto; cursor: pointer; touch-action: manipulation;
+#name { display: block; pointer-events: auto; cursor: pointer;
   color: inherit; background: none; border: 0; text-align: left; padding: 0; margin: 0; font: 500 clamp(2.15rem, 5vw, 5rem)/1 Georgia, 'Times New Roman', serif;
   letter-spacing: -.035em; overflow-wrap: anywhere; text-shadow: 0 1px 5px #121512; }
 /* Touch navigation lives on the canvas. Text controls remain keyboard accessible. */
@@ -54,7 +56,7 @@ body:has(#help[open]) footer, body:has(#help[open]) #info { z-index: 4; }
 .guide-head h2 { font: 500 clamp(1.6rem, 4vw, 3rem)/1 Georgia, serif; margin: 0; }
 .guide-head p { font-size: clamp(.85rem, 1.8vw, 1.05rem); line-height: 1.45; margin: .55rem auto 0; text-wrap: balance; }
 kbd { font: inherit; }
-#help button { pointer-events: auto; color: inherit; cursor: pointer; touch-action: manipulation; }
+#help button { pointer-events: auto; color: inherit; cursor: pointer; }
 #closeHelp { position: absolute; top: max(.5rem, env(safe-area-inset-top)); right: max(.5rem, env(safe-area-inset-right));
   width: 44px; height: 44px; border: 0; background: transparent; font: 1.7rem/1 system-ui; }
 .side-guide { position: absolute; top: 50%; transform: translateY(-50%); display: grid; justify-items: center;
