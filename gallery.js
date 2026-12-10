@@ -13,10 +13,15 @@ const publicGallery = 'https://endlessdevils.top/';
 let feedbackTimer;
 
 const info = document.getElementById('info');
-function toggleHelp() {
+function toggleHelp(event) {
   if (help.open) {
     help.close();
-    info.focus({preventScroll: true});
+    if (event.type === 'keydown' || event.detail === 0) {
+      info.focus({preventScroll: true});
+    } else if (document.activeElement === info) {
+      // Some mobile browsers restore focus to the opener when the dialog closes.
+      info.blur();
+    }
   } else {
     positionNameHint();
     help.show();
@@ -159,7 +164,7 @@ async function start() {
   document.addEventListener('keydown', e => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.key.toLowerCase() === 'i' || (e.key === 'Escape' && help.open)) {
-      if (!e.repeat) toggleHelp();
+      if (!e.repeat) toggleHelp(e);
       return;
     }
     if (e.key === ' ' && e.target.closest('button')) return;

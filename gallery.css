@@ -38,7 +38,7 @@ nav button { padding: .5rem; border: 1px solid currentColor; border-radius: .25r
   display: grid; place-items: center; font: bold 1rem Georgia,serif; cursor: pointer; }
 #info::before { content: ''; position: absolute; width: 1.4rem; height: 1.4rem; border: 1px solid currentColor;
   border-radius: 50%; background: #101610b8; z-index: -1; }
-#info { isolation: isolate; }
+#info { isolation: isolate; border-radius: 50%; }
 button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
 #help[open] {
