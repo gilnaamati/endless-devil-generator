@@ -123,7 +123,18 @@ export function addHoodDecor({part,surfaces,seed,add,material,tube,value,variabl
    const {point,normal}=node,origin=point.clone().addScaledVector(normal,-size*.055);
    const axis=new THREE.Quaternion().setFromUnitVectors(up,normal);
    const roll=new THREE.Quaternion().setFromAxisAngle(up,(rng()-.5)*(part.type==='eyes'?.28:Math.PI*2));axis.multiply(roll);
-   const put=(g,mat,name,scale)=>{const mesh=add(g,mat,part,name,origin);if(mesh){mesh.quaternion.copy(axis);mesh.scale.setScalar(scale);}};
+   const put=(geometry,mat,name,scale)=>{
+    if (!mat.userData.eyeDetailTone) {
+     const positions=geometry.attributes.position;
+     geometry.computeBoundingBox();
+     const {min,max}=geometry.boundingBox;
+     const progress=Float32Array.from({length:positions.count},(_,i)=>
+      part.type==='horns' ? geometry.attributes.uv.getY(i) : (positions.getY(i)-min.y)/(max.y-min.y || 1));
+     geometry.setAttribute('ornamentProgress',new THREE.BufferAttribute(progress,1));
+    }
+    const mesh=add(geometry,mat,part,name,origin);
+    if(mesh){mesh.quaternion.copy(axis);mesh.scale.setScalar(scale);}
+   };
    const mat=material('hoodDecor');
    if(part.type==='fingers'){
     const bend=rng()*THREE.MathUtils.degToRad(THREE.MathUtils.clamp(value(part,'bend',75),0,160));

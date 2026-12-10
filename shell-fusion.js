@@ -190,10 +190,10 @@ function surfaceGeometry(field, size, origin, step, materials, progress, owner, 
   return {geometry,materials:used};
 }
 
-export function fuseShell(shell, backs, retainMaterials, frames=[], noseBases=[]) {
+export function fuseShell(shell, backs, retainMaterials, frames=[], noseBases=[], hoodDecor=[]) {
   if (!shell) return {message:'Enable the shell to merge parts.'};
-  if (!(backs.length+frames.length+noseBases.length)) return {message:'No enabled parts to merge with the shell.'};
-  const meshes=[shell,...backs,...frames,...noseBases], bounds=new THREE.Box3();
+  if (!(backs.length+frames.length+noseBases.length+hoodDecor.length)) return {message:'No enabled parts to merge with the shell.'};
+  const meshes=[shell,...backs,...frames,...hoodDecor,...noseBases], bounds=new THREE.Box3();
   for (const mesh of meshes) bounds.expandByObject(mesh,true);
   const span=bounds.getSize(new THREE.Vector3());
   const step=Math.max(span.x,span.y,span.z)/120;
@@ -206,9 +206,9 @@ export function fuseShell(shell, backs, retainMaterials, frames=[], noseBases=[]
   const size=span.divideScalar(step).ceil().addScalar(8);
   const layer=size.x*size.y, length=layer*size.z;
   const owner=new Uint16Array(length), ink=new Uint16Array(length);
-  const progress=(frames.length || noseBases.length) ? new Float32Array(length).fill(-1) : null;
+  const progress=(frames.length || noseBases.length || hoodDecor.length) ? new Float32Array(length).fill(-1) : null;
   const intervals=[];
-  const noseTag={};
+  const noseTag={}, hoodTag={};
   const gradientTag={}; // Allocate a rendering material only if a frame actually joins.
   const parents=meshes.map((_,i)=>i);
   function component(i) {
@@ -224,26 +224,36 @@ export function fuseShell(shell, backs, retainMaterials, frames=[], noseBases=[]
   const base=materialIndex([].concat(shell.material)[0]);
   const frameInk=frames.length ? materialIndex(gradientTag) : 0;
   const noseInk=noseBases.length ? materialIndex(noseTag) : 0;
-  const lastBody=backs.length+frames.length;
+  const hoodInk=hoodDecor.length ? materialIndex(hoodTag) : 0;
+  const lastFrame=backs.length+frames.length;
+  const lastBody=lastFrame+hoodDecor.length;
   const strides=[1,size.x,layer];
   const budget={checks:12000000};
   for (let n=0;n<meshes.length;n++) {
-    const isNose=n>lastBody, isFrame=n>backs.length && !isNose;
-    if (isFrame || isNose) {
+    const isNose=n>lastBody, isFrame=n>backs.length && n<=lastFrame;
+    const isDecor=n>lastFrame && !isNose;
+    const isHoodGradient=isDecor && meshes[n].geometry.hasAttribute('ornamentProgress');
+    const gradientKind=isNose?'nose':isFrame?'frame':isHoodGradient?'hoodDecor':null;
+    if (gradientKind) {
       const values=meshes[n].geometry.getAttribute('ornamentProgress');
       let start=1,end=0;
       for (const value of values.array) {start=Math.min(start,value);end=Math.max(end,value);}
-      intervals[n+1]={kind:isNose?'nose':'frame',start,end,low:Infinity,high:-Infinity};
+      intervals[n+1]={kind:gradientKind,start,end,low:Infinity,high:-Infinity};
     }
     sampleMesh(meshes[n],origin,step,materialIndex,budget,(x,y,z,material,t)=>{
       const i=x+y*size.x+z*layer;
       // A detached nose cannot join the face indirectly via a horn or hood.
       if(isNose && (owner[i]===1 || strides.some(d=>owner[i+d]===1 || owner[i-d]===1)))connect(n,0);
-      if (owner[i]) {if(!isNose)connect(n,owner[i]-1);}
+      if (owner[i]) {
+        if(!isNose)connect(n,owner[i]-1);
+        // Eye details are thinner than a cell. Keep their visible ink where
+        // an iris, pupil or lid shares the surface of another hood eye piece.
+        if (isDecor && meshes[n].material.userData.eyeDetailTone && owner[i]>lastFrame+1) ink[i]=material;
+      }
       else {
         owner[i]=n+1;
-        ink[i]=isNose ? noseInk : isFrame ? frameInk : n && !retainMaterials ? base : material;
-        if (isFrame || isNose) progress[i]=t;
+        ink[i]=isNose ? noseInk : isFrame ? frameInk : isHoodGradient ? hoodInk : isDecor ? material : n && !retainMaterials ? base : material;
+        if (gradientKind) progress[i]=t;
       }
     });
   }
@@ -266,7 +276,7 @@ export function fuseShell(shell, backs, retainMaterials, frames=[], noseBases=[]
     if(slot<0)return null;
     const shellMaterial=[].concat(shell.material)[0];
     const material=part.material.clone();
-    material.name=kind==='frame'?'Hexile_Shell_to_Frame':'Hexile_Shell_to_Nose';
+    material.name='Hexile_Shell_to_'+({frame:'Frame',nose:'Nose',hoodDecor:'Hood_Decor'}[kind]);
     material.color.setHex(0xffffff);
     material.vertexColors=true;
     material.userData={shared:false,inkGroup:kind,gradientTarget:kind,frameGradient:kind==='frame',exportColor:0xffffff,
@@ -299,6 +309,7 @@ export function fuseShell(shell, backs, retainMaterials, frames=[], noseBases=[]
   let indexList;
   const gradientMaterial=makeGradient(gradientTag,'frame',frames[0]);
   const noseMaterial=makeGradient(noseTag,'nose',noseBases[0]);
+  const hoodMaterial=makeGradient(hoodTag,'hoodDecor',hoodDecor.find(mesh=>mesh.geometry.hasAttribute('ornamentProgress')));
   if(duplicates.length){
     for(const [key,attr] of Object.entries(result.geometry.attributes)){
       const array=new Float32Array((attr.count+duplicates.length)*attr.itemSize);
@@ -309,11 +320,13 @@ export function fuseShell(shell, backs, retainMaterials, frames=[], noseBases=[]
     result.geometry.setIndex(indexList);
   }
   const backCount=connected.slice(1,1+backs.length).filter(Boolean).length;
-  const frameCount=connected.slice(1+backs.length,1+lastBody).filter(Boolean).length;
-  const noseCount=joined.length-backCount-frameCount;
+  const frameCount=connected.slice(1+backs.length,1+lastFrame).filter(Boolean).length;
+  const hoodCount=connected.slice(1+lastFrame,1+lastBody).filter(Boolean).length;
+  const noseCount=joined.length-backCount-frameCount-hoodCount;
   const pieces=[];
   if (backs.length) pieces.push(`${backCount} of ${backs.length} back pieces`);
   if (frames.length) pieces.push(`${frameCount} of ${frames.length} frame pieces`);
+  if(hoodDecor.length)pieces.push(`${hoodCount} of ${hoodDecor.length} hood decoration pieces`);
   if(noseBases.length)pieces.push(`${noseCount} of ${noseBases.length} nose ${noseBases.length===1?"base":"bases"}`);
-  return {...result,gradientMaterial,noseMaterial,joined,message:'Merged shell + '+pieces.join(' + ')};
+  return {...result,gradientMaterial,noseMaterial,hoodMaterial,joined,message:'Merged shell + '+pieces.join(' + ')};
 }

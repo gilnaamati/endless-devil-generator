@@ -1275,13 +1275,23 @@ export function buildMask(parts,{starMaterial,materials={},seed=1234,budget=1800
         if(section)noseSections.push(section);
       }
       const framePieces=mergeFrame ? root.children.filter(mesh=>mesh.userData.group==='frame') : [];
-      const result=fuseShell(headMesh?.parent && headMesh,backs,shellFusion==='original',framePieces,noseSections.map(s=>s.root));
+      const hoodDecor=root.children.filter(mesh=>mesh.userData.group==='hoodDecor');
+      const fuse=decor=>fuseShell(headMesh?.parent && headMesh,backs,shellFusion==='original',framePieces,noseSections.map(s=>s.root),decor);
+      let result;
+      try {
+        result=fuse(hoodDecor);
+      } catch(error) {
+        if (!(error instanceof RangeError) || !hoodDecor.length) throw error;
+        result=fuse([]);
+        warnings.push('Hood decorations kept separate: '+error.message);
+      }
+      if(result.hoodMaterial)paintFrameGradient(result.geometry,result.hoodMaterial,frameTransition ?? frameTransitionSettings());
       if (result.gradientMaterial) {
         paintFrameGradient(result.geometry,result.gradientMaterial,frameTransition ?? frameTransitionSettings());
       }
       if(result.noseMaterial)paintFrameGradient(result.geometry,result.noseMaterial,noseTransition ?? frameTransitionSettings());
       stats.fusion=result.message;
-      if(mergeNoseBase && !noseSections.length && headMesh?.parent)stats.fusion=backs.length || framePieces.length ? stats.fusion+' · No solid nose base' : 'No solid nose base';
+      if(mergeNoseBase && !noseSections.length && headMesh?.parent)stats.fusion=backs.length || framePieces.length || hoodDecor.length ? stats.fusion+' · No solid nose base' : 'No solid nose base';
       if (result.joined) {
         const oldMaterials=new Set(result.joined.flatMap(mesh=>[].concat(mesh.material)));
         headMesh.userData.framingPositions=headMesh.geometry.attributes.position;
