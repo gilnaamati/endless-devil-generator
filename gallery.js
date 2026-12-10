@@ -1,5 +1,5 @@
 import {MaskViewer} from './viewer.js';
-import {maskForSeed, parseSeed} from './mask-seeds.js';
+import {maskForSeed, newSequence, readSeed, seedToken} from './mask-seeds.js';
 
 const stage = document.getElementById('stage');
 const caption = document.getElementById('name');
@@ -12,15 +12,29 @@ const copyStatus = document.getElementById('copyStatus');
 const publicGallery = 'https://endlessdevils.top/';
 let feedbackTimer;
 
-document.getElementById('info').onclick = event => {
-  event.stopPropagation();
-  help.showModal();
-};
-help.addEventListener('click', event => event.stopPropagation());
+const info = document.getElementById('info');
+function toggleHelp() {
+  if (help.open) {
+    help.close();
+    info.focus({preventScroll: true});
+  } else {
+    positionNameHint();
+    help.show();
+    help.focus({preventScroll: true});
+  }
+  info.setAttribute('aria-expanded', String(help.open));
+}
+info.onclick = toggleHelp;
+document.getElementById('closeHelp').onclick = toggleHelp;
+function positionNameHint() {
+  help.style.setProperty('--caption-top', caption.getBoundingClientRect().top + 'px');
+}
+new ResizeObserver(positionNameHint).observe(caption);
+window.addEventListener('resize', positionNameHint);
 
 async function copyDevilLink(seed) {
   const url = new URL(publicGallery);
-  url.searchParams.set('seed', String(seed));
+  url.hash = seedToken(seed);
   try {
     await navigator.clipboard.writeText(url.href);
   } catch {
@@ -45,7 +59,8 @@ async function copyDevilLink(seed) {
 
 function remember(seed) {
   const url = new URL(location.href);
-  url.searchParams.set('seed', String(seed));
+  url.searchParams.delete('seed');
+  url.hash = seedToken(seed);
   history.replaceState(null, '', url);
 }
 function bindMaskGestures(canvas, step, reset) {
@@ -94,12 +109,11 @@ async function start() {
   viewer.controls.enableDamping = false;
   viewer.controls.rotateSpeed = .8;
   const canvas = viewer.renderer.domElement;
-  const [randomSeed, randomStep] = crypto.getRandomValues(new Uint32Array(2));
-  // An odd stride visits every 32-bit seed before the sequence repeats.
-  const stride = (randomStep | 1) >>> 0;
-  const linkedSeed = parseSeed(new URL(location.href).searchParams.get('seed'));
-  const isReload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
-  let seed = isReload ? randomSeed : (linkedSeed ?? randomSeed);
+  const series = newSequence();
+  const linked = readSeed(new URL(location.href));
+  const origin = linked ?? {series, index: 0};
+  let position = 0;
+  let seed = origin;
   let home;
   function resetView() {
     viewer.setAngles(home);
@@ -120,7 +134,9 @@ async function start() {
     caption.textContent = state.name;
     caption.setAttribute('aria-label', state.name + ' · Copy link');
     document.title = state.name + ' · Endless Devil Generator';
-    remember(seed);
+    // A bare gallery address gives each new visit a fresh series.
+    if (linked || position !== 0) remember(seed);
+    else history.replaceState(null, '', location.pathname + location.search);
   }
   show(seed);
   status.hidden = true;
@@ -131,14 +147,21 @@ async function start() {
     copyDevilLink(seed);
   };
   const step = direction => {
-    show((seed + direction * stride) >>> 0);
+    position = (position + direction) >>> 0;
+    show(position === 0 ? origin : {series, index: position});
     intro.hidden = true;
   };
   previous.onclick = () => step(-1);
   next.onclick = () => step(1);
+  document.getElementById('helpPrev').onclick = () => step(-1);
+  document.getElementById('helpNext').onclick = () => step(1);
   bindMaskGestures(canvas, step, resetView);
   document.addEventListener('keydown', e => {
-    if (help.open || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key.toLowerCase() === 'i' || (e.key === 'Escape' && help.open)) {
+      if (!e.repeat) toggleHelp();
+      return;
+    }
     if (e.key === ' ' && e.target.closest('button')) return;
     if (!['ArrowLeft','ArrowRight',' '].includes(e.key)) return;
     e.preventDefault();
@@ -159,6 +182,8 @@ async function start() {
     }
   }, {once:true});
 }
+// Following another shared fragment in the same tab is a new visit.
+window.addEventListener('hashchange', () => location.reload());
 start().catch(error => {
   status.hidden = false;
   status.textContent = 'The gallery could not display this mask. Check that WebGL 2 is enabled and reload.';

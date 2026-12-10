@@ -16,14 +16,21 @@
     <h1>Endless Devil Generator</h1>
     <p>drag to rotate, tap to generate</p>
   </header>
-  <button id="info" type="button" aria-label="Gallery instructions" aria-haspopup="dialog" aria-controls="help">i</button>
-  <dialog id="help" aria-labelledby="help-title">
-    <h2 id="help-title">How to explore</h2>
-    <p>Tap the left half for the previous devil. Tap the right half for the next.</p>
-    <p>Drag to rotate. Double-tap to reset the view.</p>
-    <p>Tap the devil’s name to copy a link to that exact devil.</p>
-    <p>On a keyboard, use the arrow keys to browse or Space for the next devil.</p>
-    <form method="dialog"><button autofocus>Close</button></form>
+  <button id="info" type="button" aria-label="Gallery instructions" aria-haspopup="dialog" aria-controls="help" aria-expanded="false" aria-keyshortcuts="I">i</button>
+  <dialog id="help" aria-labelledby="help-title" tabindex="-1">
+    <div class="guide-head">
+      <h2 id="help-title">How to explore</h2>
+      <p>Drag to rotate. <span class="touch-copy">Double-tap</span><span class="mouse-copy">Double-click</span> to reset the view.</p>
+      <p class="keyboard"><kbd>←</kbd> previous · <kbd>→</kbd> or <kbd>Space</kbd> next · <kbd>I</kbd> help</p>
+    </div>
+    <button id="closeHelp" type="button" aria-label="Close instructions">×</button>
+    <button class="side-guide back" id="helpPrev" type="button" aria-label="Previous devil">
+      <span class="guide-icon" aria-hidden="true">‹</span><span><span class="touch-copy">Tap</span><span class="mouse-copy">Click</span> left<br>Previous devil</span>
+    </button>
+    <button class="side-guide forward" id="helpNext" type="button" aria-label="Next devil">
+      <span class="guide-icon" aria-hidden="true">›</span><span><span class="touch-copy">Tap</span><span class="mouse-copy">Click</span> right<br>Next devil</span>
+    </button>
+    <div class="name-guide"><span class="touch-copy">Tap</span><span class="mouse-copy">Click</span> the name to copy this devil’s link<span class="pointer" aria-hidden="true">↓</span></div>
   </dialog>
   <footer>
     <div class="caption">

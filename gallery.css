@@ -40,10 +40,41 @@ nav button { padding: .5rem; border: 1px solid currentColor; border-radius: .25r
   border-radius: 50%; background: #101610b8; z-index: -1; }
 #info { isolation: isolate; }
 button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-#help { max-width: min(25rem, calc(100vw - 3rem)); max-height: 85dvh; overflow: auto; margin: auto;
-  padding: 1.5rem; border: 1px solid #676b60; border-radius: .6rem; color: #f7f3e7; background: #171b17; }
-#help::backdrop { background: rgb(0 0 0 / 60%); }
-#help h2 { margin: 0; font: 500 2rem Georgia,serif; }
-#help p { margin: .8rem 0; line-height: 1.45; }
-#help button { font: inherit; padding: .5rem 1rem; color: inherit; background: transparent;
-  cursor: pointer; border: 1px solid #85897c; border-radius: .3rem; }
+
+#help[open] {
+  position: fixed; inset: 0; z-index: 3; margin: 0; width: 100%; height: 100%;
+  max-width: none; max-height: none; border: 0; padding: 0; overflow: hidden;
+  color: #fffaf0; pointer-events: none; text-shadow: 0 1px 5px #000;
+  background: linear-gradient(to bottom, #090e0ded, transparent 37%, transparent 64%, #090e0d99);
+}
+body:has(#help[open]) #intro { visibility: hidden; }
+body:has(#help[open]) footer, body:has(#help[open]) #info { z-index: 4; }
+#help:focus { outline: none; }
+.guide-head { position: absolute; top: max(1.3rem, env(safe-area-inset-top)); inset-inline: 3.2rem; text-align: center; }
+.guide-head h2 { font: 500 clamp(1.6rem, 4vw, 3rem)/1 Georgia, serif; margin: 0; }
+.guide-head p { font-size: clamp(.85rem, 1.8vw, 1.05rem); line-height: 1.45; margin: .55rem auto 0; text-wrap: balance; }
+kbd { font: inherit; }
+#help button { pointer-events: auto; color: inherit; cursor: pointer; touch-action: manipulation; }
+#closeHelp { position: absolute; top: max(.5rem, env(safe-area-inset-top)); right: max(.5rem, env(safe-area-inset-right));
+  width: 44px; height: 44px; border: 0; background: transparent; font: 1.7rem/1 system-ui; }
+.side-guide { position: absolute; top: 50%; transform: translateY(-50%); display: grid; justify-items: center;
+  gap: .45rem; border: 0; padding: .5rem; border-radius: .7rem; font: 600 .85rem/1.2 system-ui;
+  background: radial-gradient(ellipse, #0b100de6 10%, #0b100d80 60%, transparent 75%); text-shadow: 0 1px 4px #000; }
+.back { left: max(.3rem, env(safe-area-inset-left)); }
+.forward { right: max(.3rem, env(safe-area-inset-right)); }
+.guide-icon { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: 50%;
+  border: 1px solid currentColor; background: #101610bd; font: 2.15rem/.9 Georgia, serif; }
+.name-guide { position: absolute; top: var(--caption-top, 85%); transform: translateY(-100%); left: max(1.4rem, env(safe-area-inset-left));
+  padding: .4rem .65rem 0; background: #0c140ee0; border-radius: .45rem; font-size: .9rem; }
+.pointer { display: block; font-size: 1.35rem; line-height: 1.1; }
+.mouse-copy, .keyboard { display: none; }
+@media (any-pointer: fine) and (any-hover: hover) {
+  .mouse-copy { display: inline; }
+  .touch-copy { display: none; }
+  .keyboard { display: block; }
+}
+@media (max-height: 400px) {
+  .guide-head { top: .55rem; }
+  .guide-head h2 { font-size: 1.35rem; }
+  .guide-head p { margin-top: .2rem; }
+}
