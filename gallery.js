@@ -9,7 +9,7 @@ const next = document.getElementById('next');
 const intro = document.getElementById('intro');
 const help = document.getElementById('help');
 const copyStatus = document.getElementById('copyStatus');
-const publicGallery = 'https://gilnaamati.github.io/endless-devil-generator/';
+const publicGallery = 'https://endlessdevils.top/';
 let feedbackTimer;
 
 document.getElementById('info').onclick = event => {
