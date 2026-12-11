@@ -13,10 +13,11 @@ canvas:active { cursor: grabbing; }
   text-shadow: 0 2px 6px #000, 0 1px 18px #000;
 }
 #intro h1 {
-  margin: 0; font: 500 clamp(2.6rem, 7vw, 7.5rem)/.98 Georgia, 'Times New Roman', serif;
+  margin: 0; font: 500 clamp(1.82rem, 4.9vw, 5.25rem)/.98 Georgia, 'Times New Roman', serif;
   letter-spacing: -.045em; text-wrap: balance;
 }
 #intro p { margin: .75rem 0 0; font-size: clamp(1rem, 1.65vw, 1.45rem); }
+#intro h1 + p { font-size: clamp(.85rem, 1.4025vw, 1.2325rem); }
 footer { position: fixed; inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between;
   gap: 12px; pointer-events: none;
   padding: 3rem max(1.25rem, env(safe-area-inset-right)) max(1.1rem,env(safe-area-inset-bottom)) max(1.4rem,env(safe-area-inset-left));
