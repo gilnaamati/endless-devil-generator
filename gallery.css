@@ -66,8 +66,9 @@ kbd { font: inherit; }
 .forward { right: max(.3rem, env(safe-area-inset-right)); }
 .guide-icon { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: 50%;
   border: 1px solid currentColor; background: #101610bd; font: 2.15rem/.9 Georgia, serif; }
-.name-guide { position: absolute; top: var(--caption-top, 85%); transform: translateY(-100%); left: max(1.4rem, env(safe-area-inset-left));
+.name-guide { display: none; position: absolute; bottom: 100%; left: 0; width: max-content; max-width: 90vw;
   padding: .4rem .65rem 0; background: #0c140ee0; border-radius: .45rem; font-size: .9rem; }
+:is(#intro:not([hidden]), #help[open]) ~ footer #copyStatus:empty + .name-guide { display: block; }
 .pointer { display: block; font-size: 1.35rem; line-height: 1.1; }
 .mouse-copy, .keyboard { display: none; }
 @media (any-pointer: fine) and (any-hover: hover) {

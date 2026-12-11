@@ -23,7 +23,6 @@ function toggleHelp(event) {
       info.blur();
     }
   } else {
-    positionNameHint();
     help.show();
     help.focus({preventScroll: true});
   }
@@ -31,12 +30,6 @@ function toggleHelp(event) {
 }
 info.onclick = toggleHelp;
 document.getElementById('closeHelp').onclick = toggleHelp;
-function positionNameHint() {
-  help.style.setProperty('--caption-top', caption.getBoundingClientRect().top + 'px');
-}
-new ResizeObserver(positionNameHint).observe(caption);
-window.addEventListener('resize', positionNameHint);
-
 async function copyDevilLink(seed) {
   const url = new URL(publicGallery);
   url.hash = seedToken(seed);
