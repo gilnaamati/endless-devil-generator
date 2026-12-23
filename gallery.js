@@ -9,6 +9,9 @@ const previous = document.getElementById('previous');
 const next = document.getElementById('next');
 const grid = document.getElementById('galleryGrid');
 const galleryButton = document.getElementById('gallery');
+const toggleNames = document.getElementById('toggleNames');
+const previousLabel = document.getElementById('previousLabel');
+const nextLabel = document.getElementById('nextLabel');
 const sizes = document.getElementById('gallerySizes');
 const hint = document.getElementById('rotationHint');
 const generate = document.getElementById('generate');
@@ -207,7 +210,7 @@ async function start() {
       return state;
     });
     tile.replaceChildren(label, box);
-    tile.removeAttribute('aria-label');
+    tile.setAttribute('aria-label', label.textContent);
     tile.disabled = false;
     tile.dataset.slot = String(slot);
   }
@@ -232,8 +235,9 @@ async function start() {
 
   function showPage() {
     oldest = Math.min(oldest, position - pageSize + 1);
-    grid.style.setProperty('--columns', pageSize === 6 ? 2 : 3);
-    grid.style.setProperty('--rows', pageSize === 6 ? 3 : pageSize / 3);
+    const columns = pageSize >= 20 ? 4 : pageSize === 6 ? 2 : 3;
+    grid.style.setProperty('--columns', columns);
+    grid.style.setProperty('--rows', pageSize / columns);
     const tiles = [];
     grid.replaceChildren();
     for (let slot = position; slot > position - pageSize; slot--) {
@@ -267,8 +271,10 @@ async function start() {
     browsing = galleryMode;
     viewer.paused = browsing;
     document.body.classList.toggle('browsing', browsing);
-    grid.hidden = sizes.hidden = !browsing;
-    share.hidden = caption.hidden = browsing;
+    grid.hidden = sizes.hidden = toggleNames.hidden = !browsing;
+    share.hidden = caption.hidden = hint.hidden = browsing;
+    previousLabel.textContent = browsing ? 'Prev ' + pageSize + ' devils' : 'Previous devil';
+    nextLabel.textContent = browsing ? 'Next ' + pageSize + ' devils' : 'Next devil';
     galleryButton.textContent = browsing ? 'Devil view' : 'Gallery';
     galleryButton.setAttribute('aria-pressed', String(browsing));
     copyStatus.textContent = '';
@@ -320,6 +326,11 @@ async function start() {
     if (event.detail === 0) resetView(); // Keyboard or assistive activation.
   };
   bindSurfaceTaps(hint, event => { if (!hint.disabled) tapSurface(hint, event); });
+  toggleNames.onclick = () => {
+    const hidden = grid.classList.toggle('names-hidden');
+    toggleNames.textContent = hidden ? 'Show names' : 'Hide names';
+    portraits.layout();
+  };
   sizes.onclick = event => {
     const button = event.target.closest('button');
     if (!button || Number(button.textContent) === pageSize) return;
