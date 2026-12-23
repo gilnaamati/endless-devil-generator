@@ -5,45 +5,47 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0c170e">
   <meta name="description" content="Explore procedural Hexile masks. Each seed opens a named mask you can turn and share.">
-  <title>Endless Devil Generator</title>
+  <link rel="icon" href="data:,">
+  <title>Endless Devils</title>
   <link rel="stylesheet" href="gallery.css">
   <script defer src="hexile-names.js"></script>
   <script type="module" src="gallery.js"></script>
 </head>
 <body>
-  <main id="stage" aria-label="Interactive mask. Drag to rotate the camera. Tap left for the previous mask or right for the next. Double-tap to reset the view."></main>
-  <header id="intro" hidden>
-    <h1>Endless Devil Generator</h1>
-    <p>Every devil is drawn by code, from a seed.</p>
-    <p>drag to rotate, tap to generate</p>
+  <header class="topbar">
+    <button id="name" disabled title="Copy this devil’s link"></button>
   </header>
-  <button id="info" type="button" aria-label="Gallery instructions" aria-haspopup="dialog" aria-controls="help" aria-expanded="false" aria-keyshortcuts="I">i</button>
-  <dialog id="help" aria-labelledby="help-title" tabindex="-1">
-    <div class="guide-head">
-      <h2 id="help-title">How to explore</h2>
-      <p>Drag to rotate. <span class="touch-copy">Double-tap</span><span class="mouse-copy">Double-click</span> to reset the view.</p>
-      <p class="keyboard"><kbd>←</kbd> previous · <kbd>→</kbd> or <kbd>Space</kbd> next · <kbd>I</kbd> help</p>
-    </div>
-    <button id="closeHelp" type="button" aria-label="Close instructions">×</button>
-    <button class="side-guide back" id="helpPrev" type="button" aria-label="Previous devil">
-      <span class="guide-icon" aria-hidden="true">‹</span><span><span class="touch-copy">Tap</span><span class="mouse-copy">Click</span> left<br>Previous devil</span>
-    </button>
-    <button class="side-guide forward" id="helpNext" type="button" aria-label="Next devil">
-      <span class="guide-icon" aria-hidden="true">›</span><span><span class="touch-copy">Tap</span><span class="mouse-copy">Click</span> right<br>Next devil</span>
-    </button>
-  </dialog>
+  <main>
+    <div id="stage" aria-label="Devil viewer. Drag to rotate and double-tap to reset."></div>
+    <div id="galleryGrid" aria-label="Devil gallery" hidden></div>
+    <p id="status" role="status">Loading devil…</p>
+  </main>
   <footer>
-    <div class="caption">
-      <h2 aria-live="polite" aria-atomic="true"><button id="name" type="button" title="Copy a link to this devil" disabled></button></h2>
+    <div class="devil-actions">
+      <button id="info" aria-label="About Endless Devils" aria-haspopup="dialog" aria-controls="help"><span>i</span></button>
+      <button id="share" disabled>share this devil</button>
+      <div id="gallerySizes" role="group" aria-label="Devils per page" hidden>
+        <button aria-pressed="true">6</button><button aria-pressed="false">9</button>
+        <button aria-pressed="false">12</button><button aria-pressed="false">15</button>
+      </div>
+      <button id="rotationHint" disabled>drag to rotate</button>
       <span id="copyStatus" role="status"></span>
-      <div class="name-guide"><span class="touch-copy">Tap</span><span class="mouse-copy">Click</span> the name to copy a link to this devil<span class="pointer" aria-hidden="true">↓</span></div>
     </div>
-    <nav aria-label="Browse masks">
-      <button id="previous" type="button" aria-label="Previous mask" aria-keyshortcuts="ArrowLeft" disabled>Previous mask</button>
-      <button id="next" type="button" aria-label="Next mask" aria-keyshortcuts="ArrowRight Space" disabled>Next mask</button>
+    <nav aria-label="Explore devils">
+      <button id="generate" disabled>Generate new devil</button>
+      <button id="previous" aria-keyshortcuts="ArrowLeft" disabled><span aria-hidden="true">←</span> Previous devil</button>
+      <button id="next" aria-keyshortcuts="ArrowRight" disabled>Next devil <span aria-hidden="true">→</span></button>
+      <button id="gallery" aria-controls="galleryGrid" aria-pressed="false" disabled>Gallery</button>
     </nav>
   </footer>
-  <p id="status" role="status">Loading mask…</p>
-  <noscript>Enable JavaScript to view the masks.</noscript>
+  <dialog id="help" aria-labelledby="help-title">
+    <button id="closeHelp" aria-label="Close instructions">×</button>
+    <h1 id="help-title">Endless Devils</h1>
+    <p>Every devil is unique, drawn by code from a seed. Its link always brings you back to that devil.</p>
+    <p>Drag to rotate. Tap left for the previous devil or right for the next. Double-tap to reset the view. Tap the name or “share this devil” to copy its link.</p>
+    <p>Generate a new devil or browse your history. In the gallery, choose how many devils to see. Drag to rotate them together. Tap a portrait to open it, or double-tap to reset the gallery view.</p>
+    <p class="keyboard">Use ← and → to browse, Space to generate, and I for info.</p>
+  </dialog>
+  <noscript>Enable JavaScript to view the devils.</noscript>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import {GalleryPortraits, withOrbit} from './gallery-portraits.js';
 import {MaskViewer} from './viewer.js';
 import {maskForSeed, newSequence, readSeed, seedToken} from './mask-seeds.js';
 
@@ -6,30 +7,25 @@ const caption = document.getElementById('name');
 const status = document.getElementById('status');
 const previous = document.getElementById('previous');
 const next = document.getElementById('next');
-const intro = document.getElementById('intro');
+const grid = document.getElementById('galleryGrid');
+const galleryButton = document.getElementById('gallery');
+const sizes = document.getElementById('gallerySizes');
+const hint = document.getElementById('rotationHint');
+const generate = document.getElementById('generate');
+const share = document.getElementById('share');
 const help = document.getElementById('help');
 const copyStatus = document.getElementById('copyStatus');
 const publicGallery = 'https://endlessdevils.top/';
 let feedbackTimer;
 
 const info = document.getElementById('info');
-function toggleHelp(event) {
-  if (help.open) {
-    help.close();
-    if (event.type === 'keydown' || event.detail === 0) {
-      info.focus({preventScroll: true});
-    } else if (document.activeElement === info) {
-      // Some mobile browsers restore focus to the opener when the dialog closes.
-      info.blur();
-    }
-  } else {
-    help.show();
-    help.focus({preventScroll: true});
-  }
-  info.setAttribute('aria-expanded', String(help.open));
+function toggleHelp() {
+  if (help.open) help.close();
+  else help.showModal();
 }
 info.onclick = toggleHelp;
 document.getElementById('closeHelp').onclick = toggleHelp;
+
 async function copyDevilLink(seed) {
   const url = new URL(publicGallery);
   url.hash = seedToken(seed);
@@ -61,40 +57,54 @@ function remember(seed) {
   url.hash = seedToken(seed);
   history.replaceState(null, '', url);
 }
-function bindMaskGestures(canvas, step, reset) {
-  let touch = null;
-  let pending = null;
-  const moved = e => Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 7;
-  function navigate() {
-    clearTimeout(pending.timer);
-    const direction = pending.direction;
-    pending = null;
-    step(direction);
+const doubleTapMs = 330;
+
+// Some mobile browsers synthesize zoom before delivering a second button click.
+// Handle that touch locally while leaving pinch gestures elsewhere available.
+let buttonStart, lastButtonTap;
+document.addEventListener('touchstart', event => {
+  const button = event.target.closest('button:enabled');
+  const touch = event.touches[0];
+  buttonStart = button && event.touches.length === 1
+    ? {button, x: touch.clientX, y: touch.clientY} : null;
+  if (!buttonStart) lastButtonTap = null;
+}, {passive: true});
+document.addEventListener('touchcancel', () => { buttonStart = lastButtonTap = null; });
+document.addEventListener('touchend', event => {
+  const start = buttonStart;
+  buttonStart = null;
+  const touch = event.changedTouches[0];
+  if (!start || event.touches.length || Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 7) {
+    lastButtonTap = null;
+    return;
   }
-  canvas.addEventListener('pointerdown', e => {
+  if (event.cancelable && lastButtonTap?.button === start.button && event.timeStamp - lastButtonTap.time <= doubleTapMs) {
+    event.preventDefault();
+    start.button.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, detail: 1,
+      clientX: touch.clientX, clientY: touch.clientY}));
+  }
+  lastButtonTap = {button: start.button, time: event.timeStamp};
+}, {passive: false});
+document.addEventListener('dblclick', event => {
+  if (event.target.closest('button, #stage, #galleryGrid')) event.preventDefault();
+});
+
+function bindSurfaceTaps(surface, tap) {
+  let touch = null;
+  const moved = e => Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 7;
+  surface.addEventListener('pointerdown', e => {
     touch = e.isPrimary && e.button === 0 ? {id:e.pointerId, x:e.clientX, y:e.clientY} : null;
   });
-  canvas.addEventListener('pointermove', e => {
+  surface.addEventListener('pointermove', e => {
     if (touch?.id === e.pointerId && moved(e)) touch = null;
   });
-  canvas.addEventListener('pointercancel', () => { touch = null; });
-  canvas.addEventListener('pointerup', e => {
+  surface.addEventListener('pointercancel', () => { touch = null; });
+  surface.addEventListener('pointerup', e => {
     if (touch?.id !== e.pointerId) return;
     const isTap = !moved(e);
     touch = null;
     if (!isTap) return;
-    const bounds = canvas.getBoundingClientRect();
-    const direction = e.clientX < bounds.left + bounds.width / 2 ? -1 : 1;
-    if (pending) {
-      if (pending.direction === direction && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) <= 24) {
-        clearTimeout(pending.timer);
-        pending = null;
-        reset();
-        return;
-      }
-      navigate();
-    }
-    pending = {x:e.clientX, y:e.clientY, direction, timer:setTimeout(navigate, 260)};
+    tap(e);
   });
 }
 
@@ -107,83 +117,277 @@ async function start() {
   viewer.controls.enableDamping = false;
   viewer.controls.rotateSpeed = .8;
   const canvas = viewer.renderer.domElement;
+  canvas.addEventListener('click', () => {
+    if (!document.fullscreenElement && document.fullscreenEnabled) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }, {once: true});
   const series = newSequence();
   const linked = readSeed(new URL(location.href));
   const origin = linked ?? {series, index: 0};
   let position = 0;
-  let seed = origin;
+  let oldest = 0;
+  let newest = 0;
+  let browsing = false;
+  let pageVersion = 0;
+  let displayed;
   let home;
-  function resetView() {
-    viewer.setAngles(home);
-    viewer.framePresentation();
+  let portraits;
+  let pageSize = 6;
+  let pendingTap;
+  function cancelTap() {
+    clearTimeout(pendingTap?.timer);
+    pendingTap = null;
   }
-  function show(value) {
-    const state = maskForSeed(preset, value);
-    // A tall crown or a wide frame should fit even on a narrow phone.
-    state.framing.min = 1;
-    viewer.update(state);
-    viewer.controls.autoRotate = false;
-    const firstMask = !home;
-    home = state.dither.active ? state.dither.view : {yaw:0,pitch:0};
-    if (firstMask) viewer.setAngles(home);
+  function tapSurface(surface, event, singleTap) {
+    const {clientX: x, clientY: y} = event;
+    if (pendingTap) {
+      const first = pendingTap;
+      cancelTap();
+      if (first.surface === surface && event.timeStamp - first.time <= doubleTapMs &&
+          Math.hypot(x - first.x, y - first.y) <= 28) {
+        resetView();
+        return;
+      }
+      first.singleTap?.();
+      if (!surface.isConnected || surface.closest('[hidden]')) return;
+    }
+    const timer = setTimeout(() => { pendingTap = null; singleTap?.(); }, doubleTapMs);
+    pendingTap = {surface, x, y, time: event.timeStamp, timer, singleTap};
+  }
+  let draggedDegrees = 0;
+  let singleDragAngle;
+  const wrappedAngle = degrees => ((degrees + 540) % 360 + 360) % 360 - 180;
+  function learnRotation(degrees) {
+    if (!hint.disabled) return;
+    draggedDegrees += degrees;
+    if (draggedDegrees >= 20) {
+      hint.textContent = 'double tap to reset view';
+      hint.disabled = false;
+    }
+  }
+  function cameraAngles() {
+    return {yaw: viewer.controls.getAzimuthalAngle() * 180 / Math.PI,
+      pitch: 90 - viewer.controls.getPolarAngle() * 180 / Math.PI};
+  }
+  viewer.controls.addEventListener('start', () => { singleDragAngle = cameraAngles(); });
+  viewer.controls.addEventListener('end', () => { singleDragAngle = null; });
+  viewer.controls.addEventListener('change', () => {
+    if (!singleDragAngle || browsing) return;
+    const angle = cameraAngles();
+    learnRotation(Math.hypot(wrappedAngle(angle.yaw - singleDragAngle.yaw), angle.pitch - singleDragAngle.pitch));
+    singleDragAngle = angle;
+  });
+  const seedAt = slot => slot === 0 ? origin : {series, index: slot >>> 0};
+
+  function display(slot) {
+    if (displayed?.slot !== slot) {
+      const state = maskForSeed(preset, seedAt(slot));
+      state.framing.min = 1;
+      viewer.update(state, {cacheKey: slot});
+      // The page supplies one continuous backdrop for both portraits and the live view.
+      viewer.renderer.setClearColor(0, 0);
+      viewer.controls.autoRotate = false;
+      const front = state.dither.active ? state.dither.view : {yaw:0, pitch:0};
+      if (!displayed) viewer.setAngles(front);
+      displayed = {slot, name: state.name, front};
+    }
     viewer.framePresentation();
-    seed = value;
+    return displayed;
+  }
+
+  function fillTile(tile, slot) {
+    const box = document.createElement('span');
+    box.className = 'portrait';
+    const label = document.createElement('span');
+    label.className = 'label';
+    label.textContent = portraits.add(slot, box, () => {
+      const state = maskForSeed(preset, seedAt(slot));
+      state.framing.min = 1;
+      return state;
+    });
+    tile.replaceChildren(label, box);
+    tile.removeAttribute('aria-label');
+    tile.disabled = false;
+    tile.dataset.slot = String(slot);
+  }
+
+  async function fillPage(version, tiles) {
+    for (const [slot, tile] of tiles) {
+      // Let the browser paint the placeholders and each finished portrait between builds.
+      await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 20)));
+      if (version !== pageVersion) return;
+      try {
+        fillTile(tile, slot);
+        portraits.layout();
+      } catch (error) {
+        console.error(error);
+        tile.textContent = 'Open devil';
+        tile.setAttribute('aria-label', 'Open devil without preview');
+        tile.disabled = false;
+        tile.dataset.slot = String(slot);
+      }
+    }
+  }
+
+  function showPage() {
+    oldest = Math.min(oldest, position - pageSize + 1);
+    grid.style.setProperty('--columns', pageSize === 6 ? 2 : 3);
+    grid.style.setProperty('--rows', pageSize === 6 ? 3 : pageSize / 3);
+    const tiles = [];
+    grid.replaceChildren();
+    for (let slot = position; slot > position - pageSize; slot--) {
+      const tile = document.createElement('button');
+      tile.className = 'tile';
+      grid.append(tile);
+      if (portraits.cache.has(slot)) {
+        fillTile(tile, slot);
+      } else {
+        tile.disabled = true;
+        tile.setAttribute('aria-label', 'Generating devil');
+        tile.innerHTML = '<span class="ghost" aria-hidden="true"><span class="progress"></span></span>';
+        tiles.push([slot, tile]);
+      }
+    }
+    portraits.attach();
+    fillPage(pageVersion, tiles);
+  }
+
+  function navigate(slot, galleryMode) {
+    cancelTap();
+    pageVersion++;
+    const leavingGallery = browsing && !galleryMode;
+    if (!browsing && galleryMode) {
+      portraits ??= new GalleryPortraits(grid);
+      const angle = cameraAngles();
+      portraits.offset = {yaw: wrappedAngle(angle.yaw - home.yaw), pitch: angle.pitch - home.pitch};
+    }
+    portraits?.clearPage();
+    position = slot;
+    browsing = galleryMode;
+    viewer.paused = browsing;
+    document.body.classList.toggle('browsing', browsing);
+    grid.hidden = sizes.hidden = !browsing;
+    share.hidden = caption.hidden = browsing;
+    galleryButton.textContent = browsing ? 'Devil view' : 'Gallery';
+    galleryButton.setAttribute('aria-pressed', String(browsing));
     copyStatus.textContent = '';
-    caption.textContent = state.name;
-    caption.setAttribute('aria-label', state.name + ' · Copy link');
-    document.title = state.name + ' · Endless Devil Generator';
-    // A bare gallery address gives each new visit a fresh series.
-    if (linked || position !== 0) remember(seed);
+    viewer.resize();
+    if (browsing) {
+      showPage();
+      document.title = 'Gallery · Endless Devils';
+    } else {
+      const {name, front} = display(slot);
+      home = front;
+      if (leavingGallery) {
+        viewer.setAngles(withOrbit(front, portraits.offset));
+        viewer.framePresentation();
+      }
+      caption.textContent = name;
+      caption.setAttribute('aria-label', name + ' · Copy link');
+      document.title = name + ' · Endless Devils';
+      viewer.draw();
+    }
+    next.disabled = position === newest;
+    previous.disabled = browsing ? position - pageSize + 1 <= oldest : position <= oldest;
+    if (linked || position !== 0) remember(seedAt(position));
     else history.replaceState(null, '', location.pathname + location.search);
   }
-  show(seed);
+  function step(direction) {
+    if (direction > 0 ? next.disabled : previous.disabled) return;
+    const distance = browsing ? pageSize : 1;
+    navigate(Math.min(newest, position + direction * distance), browsing);
+  }
+  function generateDevil() { navigate(++newest, browsing); }
+  navigate(0, false);
   status.hidden = true;
-  intro.hidden = false;
-  previous.disabled = next.disabled = caption.disabled = false;
-  caption.onclick = event => {
-    event.stopPropagation();
-    copyDevilLink(seed);
-  };
-  const step = direction => {
-    position = (position + direction) >>> 0;
-    show(position === 0 ? origin : {series, index: position});
-    intro.hidden = true;
-  };
+  share.disabled = caption.disabled = generate.disabled = galleryButton.disabled = false;
+  caption.onclick = share.onclick = () => copyDevilLink(seedAt(position));
   previous.onclick = () => step(-1);
   next.onclick = () => step(1);
-  document.getElementById('helpPrev').onclick = () => step(-1);
-  document.getElementById('helpNext').onclick = () => step(1);
-  bindMaskGestures(canvas, step, resetView);
+  generate.onclick = generateDevil;
+  galleryButton.onclick = () => navigate(position, !browsing);
+  function resetView() {
+    if (browsing) {
+      portraits.offset = {yaw: 0, pitch: 0};
+      portraits.schedule();
+    } else {
+      viewer.setAngles(home);
+      viewer.framePresentation();
+    }
+  }
+  hint.onclick = event => {
+    if (event.detail === 0) resetView(); // Keyboard or assistive activation.
+  };
+  bindSurfaceTaps(hint, event => { if (!hint.disabled) tapSurface(hint, event); });
+  sizes.onclick = event => {
+    const button = event.target.closest('button');
+    if (!button || Number(button.textContent) === pageSize) return;
+    pageSize = Number(button.textContent);
+    for (const option of sizes.children) option.setAttribute('aria-pressed', String(option === button));
+    navigate(position, true);
+  };
+  let drag;
+  let suppressClick = false;
+  grid.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    suppressClick = false;
+    drag = {id: e.pointerId, x: e.clientX, y: e.clientY};
+  });
+  grid.addEventListener('pointermove', e => {
+    if (drag?.id !== e.pointerId || !browsing) return;
+    if (!e.buttons) { drag = null; return; }
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!suppressClick && Math.hypot(dx, dy) < 6) return;
+    if (!suppressClick) grid.setPointerCapture(e.pointerId);
+    suppressClick = true;
+    const scale = 200 / Math.max(200, Math.min(grid.clientWidth, grid.clientHeight));
+    const orbit = portraits.offset;
+    const pitch = Math.max(-89, Math.min(89, orbit.pitch + dy * scale));
+    learnRotation(Math.hypot(dx * scale, pitch - orbit.pitch));
+    portraits.offset = {yaw: wrappedAngle(orbit.yaw - dx * scale), pitch};
+    portraits.schedule();
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    grid.addEventListener(type, e => {
+      if (drag?.id === e.pointerId && (type !== 'lostpointercapture' || e.target === grid)) drag = null;
+    });
+  }
+  grid.addEventListener('click', e => {
+    const tile = e.target.closest('.tile:enabled');
+    if (e.detail === 0 && tile) navigate(Number(tile.dataset.slot), false);
+  });
+  bindSurfaceTaps(grid, event => {
+    if (suppressClick || !browsing) return;
+    const tile = event.target.closest('.tile:enabled');
+    tapSurface(tile || grid, event, tile ? () => navigate(Number(tile.dataset.slot), false) : undefined);
+  });
+  bindSurfaceTaps(canvas, event => {
+    if (browsing || help.open) return;
+    const bounds = canvas.getBoundingClientRect();
+    const direction = event.clientX < bounds.left + bounds.width / 2 ? -1 : 1;
+    tapSurface(canvas, event, () => step(direction));
+  });
   document.addEventListener('keydown', e => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    if (e.key.toLowerCase() === 'i' || (e.key === 'Escape' && help.open)) {
-      if (!e.repeat) toggleHelp(e);
+    if (e.key.toLowerCase() === 'i') {
+      if (!e.repeat) toggleHelp();
       return;
     }
+    if (help.open || !['ArrowLeft','ArrowRight',' '].includes(e.key)) return;
     if (e.key === ' ' && e.target.closest('button')) return;
-    if (!['ArrowLeft','ArrowRight',' '].includes(e.key)) return;
     e.preventDefault();
-    if (!e.repeat) step(e.key === 'ArrowLeft' ? -1 : 1);
+    if (e.repeat) return;
+    if (e.key === ' ') generateDevil();
+    else step(e.key === 'ArrowLeft' ? -1 : 1);
   });
-  // Refit the current orbit when the viewport changes shape.
-  let lastAspect = stage.clientWidth / stage.clientHeight;
-  new ResizeObserver(() => {
-    const aspect = stage.clientWidth / stage.clientHeight;
-    if (!Number.isFinite(aspect) || aspect === lastAspect) return;
-    lastAspect = aspect;
-    viewer.framePresentation();
-  }).observe(stage);
-  // Mobile browsers require a user gesture for native fullscreen.
-  document.addEventListener('click', () => {
-    if (!document.fullscreenElement && document.fullscreenEnabled) {
-      document.documentElement.requestFullscreen().catch(() => {});
-    }
-  }, {once:true});
+  new ResizeObserver(() => viewer.framePresentation()).observe(stage);
 }
-// Following another shared fragment in the same tab is a new visit.
 window.addEventListener('hashchange', () => location.reload());
 start().catch(error => {
   status.hidden = false;
-  status.textContent = 'The gallery could not display this mask. Check that WebGL 2 is enabled and reload.';
+  status.textContent = 'The gallery could not display this devil. Check that WebGL 2 is enabled and reload.';
   console.error(error);
 });

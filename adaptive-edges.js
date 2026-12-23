@@ -36,7 +36,9 @@ export class AdaptiveEdges{
      return sRGBTransferEOTF(vec4(clamp(rgb,0.,1.),1.)).rgb;
     }
     void main(){
-     vec4 here=texture2D(colour,st);int id=int(floor(here.a*255.+.5))-1;vec3 result=here.rgb;
+     vec4 here=texture2D(colour,st);
+     if(here.a==0.){gl_FragColor=vec4(0.);return;}
+     int id=int(floor(here.a*255.+.5))-1;vec3 result=here.rgb;
      if(strength>0.&&id>=0&&id<${keys.length}){
       float best=0.;vec3 ink=here.rgb;vec3 normal=folds?normalAt(st):vec3(0.);
       for(int i=0;i<8;i++){

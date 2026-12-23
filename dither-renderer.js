@@ -216,7 +216,10 @@ export class DitherRenderer{
   const ratio=d?.active&&renderSize(d,'resolution')?(renderSize(d,'resolution')+1e-6)/longEdge:Math.min(window.devicePixelRatio||1,2);
   if(renderer.getPixelRatio()!==ratio||renderer.domElement.width!==Math.floor(w*ratio)||renderer.domElement.height!==Math.floor(h*ratio))renderer.setDrawingBufferSize(w,h,ratio);
   const c=renderer.domElement;c.style.imageRendering=d?.active?'pixelated':'auto';
-  this.ratio.value=d?.active&&renderSize(d,'patternResolution')?Math.max(c.width,c.height)/renderSize(d,'patternResolution'):ratio;
+  this.setPatternScale(d,Math.max(c.width,c.height),ratio);
+ }
+ setPatternScale(d,longEdge,ratio){
+  this.ratio.value=d?.active&&renderSize(d,'patternResolution')?longEdge/renderSize(d,'patternResolution'):ratio;
  }
  draw(renderer,scene,camera,wireframe){
   if(!this.rig.visible){renderer.render(scene,camera);return;}
