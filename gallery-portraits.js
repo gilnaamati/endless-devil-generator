@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.js';
 import {MaskViewer} from './viewer.js';
 
 const portraitSize = 192;
-const maxModels = 24;
+const maxModels = 30;
 const clampPitch = pitch => Math.max(-89, Math.min(89, pitch));
 
 export function withOrbit(front, offset) {

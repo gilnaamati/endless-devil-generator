@@ -234,7 +234,7 @@ async function start() {
   }
 
   function showPage() {
-    const columns = pageSize >= 20 ? 4 : pageSize === 6 ? 2 : 3;
+    const columns = Math.floor(Math.sqrt(pageSize));
     grid.style.setProperty('--columns', columns);
     grid.style.setProperty('--rows', pageSize / columns);
     const tiles = [];

@@ -45,11 +45,16 @@ nav button { min-width: 0; min-height: 44px; padding: 4px; font-size: clamp(.74r
 #rotationHint { margin-left: auto; min-height: 44px; padding: 0 2px; border: 0; background: transparent; color: #606060; font-size: .875rem; opacity: 1; }
 #rotationHint:enabled:hover { background: transparent; }
 .browsing .devil-actions { flex-wrap: wrap; }
-@media (max-width: 380px) {
+@media (max-width: 410px) {
   .browsing .devil-actions { gap: 2px; }
   .browsing #info { width: 32px; padding: 0; }
   #gallerySizes button { min-width: 26px; }
   #toggleNames { padding-inline: 5px; }
+}
+@media (max-width: 340px) {
+  #gallerySizes { gap: 1px; }
+  #gallerySizes button { min-width: 24px; }
+  #toggleNames { font-size: .8rem; padding-inline: 3px; }
 }
 .tile .label { font: 600 clamp(.875rem,2.6vw,1.15rem)/1.2 var(--name-font); letter-spacing: -.025em; }
 .tile:focus-visible { outline: none; }
