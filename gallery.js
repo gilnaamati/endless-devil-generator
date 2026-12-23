@@ -234,7 +234,6 @@ async function start() {
   }
 
   function showPage() {
-    oldest = Math.min(oldest, position - pageSize + 1);
     const columns = pageSize >= 20 ? 4 : pageSize === 6 ? 2 : 3;
     grid.style.setProperty('--columns', columns);
     grid.style.setProperty('--rows', pageSize / columns);
@@ -273,8 +272,6 @@ async function start() {
     document.body.classList.toggle('browsing', browsing);
     grid.hidden = sizes.hidden = toggleNames.hidden = !browsing;
     share.hidden = caption.hidden = hint.hidden = browsing;
-    previousLabel.textContent = browsing ? 'Prev ' + pageSize + ' devils' : 'Previous devil';
-    nextLabel.textContent = browsing ? 'Next ' + pageSize + ' devils' : 'Next devil';
     galleryButton.textContent = browsing ? 'Devil view' : 'Gallery';
     galleryButton.setAttribute('aria-pressed', String(browsing));
     copyStatus.textContent = '';
@@ -294,19 +291,25 @@ async function start() {
       document.title = name + ' · Endless Devils';
       viewer.draw();
     }
-    next.disabled = position === newest;
-    previous.disabled = browsing ? position - pageSize + 1 <= oldest : position <= oldest;
+    const count = browsing ? pageSize : 1;
+    const first = position - count + 1;
+    oldest = Math.min(oldest, first);
+    newest = Math.max(newest, position);
+    const previousText = browsing ? 'Prev ' + count + ' devils' : 'Previous devil';
+    const nextText = browsing ? 'Next ' + count + ' devils' : 'Next devil';
+    previousLabel.textContent = previousText + (first - count < oldest ? ' (generate new)' : '');
+    nextLabel.textContent = nextText + (position + count > newest ? ' (generate new)' : '');
     if (linked || position !== 0) remember(seedAt(position));
     else history.replaceState(null, '', location.pathname + location.search);
   }
   function step(direction) {
-    if (direction > 0 ? next.disabled : previous.disabled) return;
     const distance = browsing ? pageSize : 1;
-    navigate(Math.min(newest, position + direction * distance), browsing);
+    navigate(position + direction * distance, browsing);
   }
-  function generateDevil() { navigate(++newest, browsing); }
+  function generateDevil() { navigate(newest + 1, browsing); }
   navigate(0, false);
   status.hidden = true;
+  previous.disabled = next.disabled = false;
   share.disabled = caption.disabled = generate.disabled = galleryButton.disabled = false;
   caption.onclick = share.onclick = () => copyDevilLink(seedAt(position));
   previous.onclick = () => step(-1);
