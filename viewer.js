@@ -140,13 +140,16 @@ export class MaskViewer {
   result.stats.buildMs=Math.round(performance.now()-start);this.onStatus(result.warnings,result.stats);return result;
  }
  idleActive(){return !!this.view?.idleMotion&&!this.motionPreference.matches;}
- draw(){
+ draw(prepareCamera){
   const moving=this.root&&this.idleActive();
   if(moving){
    if(!this.motion)this.motion=createMaskMotion(this.root,this.result.facialAnchors);
    this.motion.apply(performance.now()/1000);
   }
-  try{this.ditherRenderer.draw(this.renderer,this.scene,this.camera,this.view?.wireframe);}
+  try{
+   prepareCamera?.();
+   this.ditherRenderer.draw(this.renderer,this.scene,this.camera,this.view?.wireframe);
+  }
   finally{if(moving)this.motion.restore();}
  }
  setDither(d){

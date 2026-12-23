@@ -19,7 +19,7 @@ main { position: relative; min-height: 0; }
 #stage canvas { width: 100%; height: 100%; display: block; cursor: grab; image-rendering: pixelated; touch-action: none; }
 #stage canvas:active { cursor: grabbing; }
 body.browsing #stage { inset: 0 auto auto 0; width: 224px; height: 224px; visibility: hidden; pointer-events: none; }
-footer, #galleryGrid { width: min(100%, 56rem); margin-inline: auto; }
+footer { width: min(100%, 56rem); margin-inline: auto; }
 footer { position: relative; }
 #name { max-width: 100%; padding: 0 6px 4px; border: 0; background: transparent; font: 600 clamp(2.38rem,5.6vw,4.2rem)/1.12 var(--name-font); letter-spacing: -.045em; text-align: center; overflow-wrap: anywhere; }
 #copyStatus { position: absolute; bottom: 100%; left: 0; font-size: .9rem; }
@@ -29,8 +29,8 @@ nav button { min-width: 0; min-height: 44px; padding: 4px; font-size: clamp(.74r
 #previous { border-radius: 6px 0 0 6px; }
 #next { border-radius: 0; border-inline: 0; }
 #gallery { border-radius: 0 6px 6px 0; }
-#galleryGrid { display: grid; touch-action: none; user-select: none; grid-template-columns: repeat(var(--columns,2),minmax(0,1fr)); grid-template-rows: repeat(var(--rows,3),minmax(0,1fr)); gap: 6px; padding: 4px 0 8px; }
-.tile { position: relative; display: grid; grid-template-rows: auto minmax(0,1fr); gap: 3px; padding: 4px; min-height: 0; overflow: hidden; background: transparent; border: 0; border-radius: 0; }
+#galleryGrid { display: grid; touch-action: none; user-select: none; grid-template-columns: var(--packed-columns,repeat(var(--columns,2),minmax(0,1fr))); grid-template-rows: var(--packed-rows,repeat(var(--rows,3),minmax(0,1fr))); place-content: center; gap: 0; padding: 0; }
+.tile { position: relative; display: grid; grid-template-rows: auto minmax(0,1fr); gap: 0; padding: 0; min-height: 0; min-width: 0; overflow: hidden; background: transparent; border: 0; border-radius: 0; }
 .names-hidden .tile { grid-template-rows: minmax(0,1fr); gap: 0; }
 .names-hidden .label { display: none; }
 .names-hidden .tile:focus-visible { outline: 2px solid currentColor; }
@@ -56,7 +56,7 @@ nav button { min-width: 0; min-height: 44px; padding: 4px; font-size: clamp(.74r
   #gallerySizes button { min-width: 24px; }
   #toggleNames { font-size: .8rem; padding-inline: 3px; }
 }
-.tile .label { font: 600 clamp(.875rem,2.6vw,1.15rem)/1.2 var(--name-font); letter-spacing: -.025em; }
+.tile .label { justify-self: center; max-width: 100%; overflow-wrap: anywhere; font: 600 clamp(.875rem,2.6vw,1.15rem)/1 var(--name-font); letter-spacing: -.025em; }
 .tile:focus-visible { outline: none; }
 .tile:focus-visible .label, #name:hover { text-decoration: underline; text-underline-offset: .2em; }
 .tile:disabled { opacity: 1; }

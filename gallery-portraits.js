@@ -9,6 +9,48 @@ export function withOrbit(front, offset) {
   return {yaw: front.yaw + offset.yaw, pitch: clampPitch(front.pitch + offset.pitch)};
 }
 
+// Fit the posed silhouette in camera space. Crop the unused sides of the square
+// texture so a tall mask can fill a tall cell without stretching it.
+function framePortrait(entry) {
+  const {view, target} = entry;
+  const {camera, root} = view;
+  camera.updateMatrixWorld();
+  root.updateMatrixWorld(true);
+  const local = new THREE.Matrix4();
+  let left = Infinity, bottom = Infinity, right = -Infinity, top = -Infinity;
+  root.traverseVisible(mesh => {
+    if (!mesh.isMesh) return;
+    local.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
+    const m = local.elements;
+    const pos = mesh.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const u = m[0]*x + m[4]*y + m[8]*z + m[12];
+      const v = m[1]*x + m[5]*y + m[9]*z + m[13];
+      left = Math.min(left, u);
+      right = Math.max(right, u);
+      bottom = Math.min(bottom, v);
+      top = Math.max(top, v);
+    }
+  });
+  const extent = Math.max(right - left, top - bottom);
+  if (!(extent > 0)) return;
+  // A transparent texel on either side keeps the outermost tips intact.
+  const texel = extent / (portraitSize - 2);
+  const span = extent + 2 * texel;
+  camera.left = (left + right - span) / 2;
+  camera.right = camera.left + span;
+  camera.bottom = (bottom + top - span) / 2;
+  camera.top = camera.bottom + span;
+  camera.zoom = 1;
+  camera.updateProjectionMatrix();
+  const width = (right - left + 2 * texel) / span;
+  const height = (top - bottom + 2 * texel) / span;
+  target.texture.repeat.set(width, height);
+  target.texture.offset.set((1 - width) / 2, (1 - height) / 2);
+  entry.aspect = width / height;
+}
+
 // Keep the visible models on the GPU. Each portrait has its own lights and inks,
 // but all portraits share one renderer and one canvas over the grid.
 export class GalleryPortraits {
@@ -33,6 +75,8 @@ export class GalleryPortraits {
   clearPage() {
     cancelAnimationFrame(this.frame);
     this.frame = 0;
+    this.grid.style.removeProperty('--packed-columns');
+    this.grid.style.removeProperty('--packed-rows');
     this.scene.clear();
     this.visible.clear();
   }
@@ -94,13 +138,53 @@ export class GalleryPortraits {
     this.camera.right = rect.width;
     this.camera.top = rect.height;
     this.camera.updateProjectionMatrix();
-    for (const {entry, box} of this.visible.values()) {
-      const tile = box.getBoundingClientRect();
-      const size = Math.min(tile.width, tile.height);
-      entry.plane.scale.set(size, size, 1);
-      entry.plane.position.set(tile.left - rect.left + tile.width / 2, rect.bottom - tile.bottom + tile.height / 2, 0);
+    this.grid.style.removeProperty('--packed-columns');
+    this.grid.style.removeProperty('--packed-rows');
+    this.columns = Number(this.grid.style.getPropertyValue('--columns'));
+    this.rows = Number(this.grid.style.getPropertyValue('--rows'));
+    const tiles = Array.from(this.grid.querySelectorAll('.tile'));
+    for (const portrait of this.visible.values()) {
+      const tile = portrait.box.parentElement;
+      portrait.index = tiles.indexOf(tile);
+      portrait.label = tile.querySelector('.label');
+      const label = portrait.label.getBoundingClientRect();
+      portrait.labelWidth = label.width;
+      portrait.labelHeight = label.height;
     }
     this.schedule();
+  }
+
+  pack() {
+    const rect = this.grid.getBoundingClientRect();
+    const cellWidth = rect.width / this.columns, cellHeight = rect.height / this.rows;
+    const widths = Array(this.columns).fill(0), heights = Array(this.rows).fill(0);
+    for (const portrait of this.visible.values()) {
+      const {entry, index, labelWidth, labelHeight} = portrait;
+      const aspect = entry.aspect || 1;
+      const height = Math.max(0, Math.min(cellHeight - labelHeight, cellWidth / aspect));
+      const width = height * aspect;
+      const col = index % this.columns, row = Math.floor(index / this.columns);
+      widths[col] = Math.max(widths[col], width, labelWidth);
+      heights[row] = Math.max(heights[row], height + labelHeight);
+    }
+    // Keep unfilled cells steady while generating. Once ready, bring entire
+    // columns and rows together around their widest and tallest contents.
+    if (this.visible.size === this.columns * this.rows) {
+      const packedWidth = widths.reduce((sum, w) => sum + w, 0);
+      const packedHeight = heights.reduce((sum, h) => sum + h, 0);
+      const scale = Math.min(rect.width / packedWidth, rect.height / packedHeight);
+      this.grid.style.setProperty('--packed-columns', widths.map(w => w * scale + 'px').join(' '));
+      this.grid.style.setProperty('--packed-rows', heights.map(h => h * scale + 'px').join(' '));
+    }
+    for (const {entry, box, label} of this.visible.values()) {
+      const area = box.getBoundingClientRect();
+      const aspect = entry.aspect || 1;
+      const height = Math.min(area.height, area.width / aspect);
+      entry.plane.scale.set(height * aspect, height, 1);
+      const spare = (area.height - height) / 2;
+      label.style.transform = 'translateY(' + spare + 'px)';
+      entry.plane.position.set(area.left - rect.left + area.width / 2, rect.bottom - area.bottom + area.height / 2, 0);
+    }
   }
 
   schedule() {
@@ -114,10 +198,11 @@ export class GalleryPortraits {
         if (entry.yaw === yaw && entry.pitch === pitch) continue;
         entry.view.setAngles({yaw, pitch});
         renderer.setRenderTarget(entry.target);
-        entry.view.draw();
+        entry.view.draw(() => framePortrait(entry));
         entry.yaw = yaw;
         entry.pitch = pitch;
       }
+      this.pack();
       renderer.setRenderTarget(null);
       renderer.render(this.scene, this.camera);
     });
