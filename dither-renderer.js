@@ -47,13 +47,14 @@ export class DitherRenderer{
  }
  makeBank(){
   const group=new THREE.Group(),fill=new THREE.HemisphereLight(0xfff6e0,0x7b8072,0);
-  group.add(fill);this.rig.add(group);
+  const spotMount=new THREE.Group();
+  group.add(fill,spotMount);this.rig.add(group);
   const spots=Array.from({length:3},()=>{
    const light=new THREE.SpotLight(0xfff7ea);light.decay=0;
    light.shadow.mapSize.set(512,512);light.shadow.autoUpdate=false;light.shadow.bias=-.0002;
-   group.add(light,light.target);return light;
+   spotMount.add(light,light.target);return light;
   });
-  return {group,fill,spots};
+  return {group,fill,spots,spotMount};
  }
  material(original,key){
   const litInterior=original.isShaderMaterial&&!this.legacy;
@@ -163,21 +164,32 @@ export class DitherRenderer{
  }
  configureBank(bank,rig){
   const g=rig.globals,master=g.master.value;
+  bank.spotMount.position.copy(this.center);
   bank.fill.intensity=1.65*g.ambient.value*master;
   bank.spots.forEach((l,i)=>{
    const light=rig.lights[i],p=Object.fromEntries(Object.entries(light.params).map(([k,v])=>[k,v.value]));
    const radius=THREE.MathUtils.lerp(this.tooth,this.span,p.radius/100),distance=this.span*2;
    l.visible=light.enabled&&p.strength*master>0;l.castShadow=rig.shadows;
-   l.position.setFromSphericalCoords(distance,(90-p.vertical)*Math.PI/180,p.horizontal*Math.PI/180).add(this.center);
-   l.target.position.copy(this.center);l.target.position.x+=this.span*p.aimX/200;l.target.position.y+=this.span*p.aimY/200;
+   l.position.setFromSphericalCoords(distance,(90-p.vertical)*Math.PI/180,p.horizontal*Math.PI/180);
+   l.target.position.set(this.span*p.aimX/200,this.span*p.aimY/200,0);
    l.shadow.camera.near=Math.max(.001,this.span*.02);l.shadow.camera.far=this.span*4;
    l.shadow.normalBias=this.span*.0005;
    l.angle=Math.atan2(radius,distance);l.penumbra=1-Math.atan2(Math.max(0,radius-p.feather*this.tooth),distance)/l.angle;
    l.intensity=p.strength*master;this.setCutter(l,p,light.cutter);
-   // Geometry is static between rebuilds. Camera or palette edits reuse its depth map.
+   // Reuse the depth map until the model, light settings, or orbit changes.
    const shadowKey=[this.root?.uuid,l.visible,rig.shadows,p.horizontal,p.vertical,p.aimX,p.aimY,p.radius].join('/');
    if(l.userData.shadowKey!==shadowKey){l.userData.shadowKey=shadowKey;l.shadow.needsUpdate=true;}
   });
+ }
+ orientLights(rotation) {
+  for (const {fill, spots, spotMount} of this.banks) {
+   spotMount.quaternion.copy(rotation);
+   fill.position.set(0, 1, 0).applyQuaternion(rotation);
+   for (const light of spots) {
+    light.shadow.camera.up.set(0, 1, 0).applyQuaternion(rotation);
+    if (light.visible && light.castShadow) light.shadow.needsUpdate = true;
+   }
+  }
  }
  assess(d,viewer){
   const {renderer,scene,container}=viewer,aspect=viewer.camera.aspect||viewer.aspect||1;

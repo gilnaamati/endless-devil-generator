@@ -43,11 +43,16 @@ export class MaskViewer {
   if(!previewRenderer){this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));this.renderer.setClearColor(0x000000,0);this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.1;container.prepend(this.renderer.domElement);}
   this.scene=new THREE.Scene();this.camera=new THREE.OrthographicCamera(-3,3,3,-3,.01,1000);this.camera.position.set(0,0,20);
   this.controls=new OrbitControls(this.camera,previewRenderer?null:this.renderer.domElement);this.controls.enableDamping=true;this.controls.dampingFactor=.075;this.controls.minZoom=.00001;this.controls.maxZoom=100000;this.controls.enablePan=true;this.controls.autoRotateSpeed=.65;this.controls.target.set(0,-.25,0);
-  this.scene.add(new THREE.AmbientLight(0xb8c4d2,1.15));
-  const key=new THREE.DirectionalLight(0xfff0d7,3.8);key.position.set(-5,7,9);this.scene.add(key);
-  const fill=new THREE.DirectionalLight(0xa6c3e3,1.6);fill.position.set(5,1,6);this.scene.add(fill);
-  const rim=new THREE.DirectionalLight(0xdac6a0,2.0);rim.position.set(-3,2,-5);this.scene.add(rim);
-  this.maskLights=this.scene.children.filter(o=>o.isLight);
+  this.lightMount=new THREE.Group();
+  this.scene.add(this.lightMount);
+  const ambient=new THREE.AmbientLight(0xb8c4d2,1.15);
+  const key=new THREE.DirectionalLight(0xfff0d7,3.8);key.position.set(-5,7,9);
+  const fill=new THREE.DirectionalLight(0xa6c3e3,1.6);fill.position.set(5,1,6);
+  const rim=new THREE.DirectionalLight(0xdac6a0,2.0);rim.position.set(-3,2,-5);
+  this.maskLights=[ambient,key,fill,rim];
+  this.lightMount.add(...this.maskLights,key.target,fill.target,rim.target);
+  this.homeLightInverse=new THREE.Quaternion();
+  this.lightRotation=new THREE.Quaternion();
   this.ditherRenderer=new DitherRenderer(this.scene);this.onDimensions=onDimensions;
   this.controls.addEventListener('end',()=>{if(this.dither?.active)onOrbit();});
   const palette={...GROUPS,pupil:{color:'#281e31'},rim:{color:RIM_COLOR}};
@@ -148,12 +153,25 @@ export class MaskViewer {
   }
   try{
    prepareCamera?.();
+   // Keep the seed's original lighting at its home view. Orbit the lights by
+   // the same camera delta so their screen directions stay fixed during a drag.
+   this.lightRotation.copy(this.camera.quaternion).multiply(this.homeLightInverse);
+   if (this.lightPoseDirty || 1 - Math.abs(this.lightRotation.dot(this.lightMount.quaternion)) > 1e-12) {
+    this.lightMount.quaternion.copy(this.lightRotation);
+    this.ditherRenderer.orientLights(this.lightRotation);
+    this.lightPoseDirty=false;
+   }
    this.ditherRenderer.draw(this.renderer,this.scene,this.camera,this.view?.wireframe);
   }
   finally{if(moving)this.motion.restore();}
  }
  setDither(d){
   this.dither=d;
+  const {yaw,pitch}=d?.active ? d.view : {yaw:0,pitch:0};
+  this.homeLightInverse.setFromEuler(new THREE.Euler(
+   -THREE.MathUtils.degToRad(pitch), THREE.MathUtils.degToRad(yaw), 0, 'YXZ'
+  )).invert();
+  this.lightPoseDirty=true;
   for(const light of this.maskLights)light.visible=!d?.active;
   this.ditherRenderer.apply(d,this.renderer);this.resize();
  }
